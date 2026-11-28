@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TYT-MSÜ Plan" />
+  <title>TYT / MSÜ Çalışma &amp; Spor Planlayıcısı</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="data.js"></script>
+  <script defer src="scheduleEngine.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <!-- Şifre / Giriş Kapısı (İlk Açılış) -->
+  <div id="auth-gate" class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-logo">2027</div>
+      <h2 id="auth-title">TYT / MSÜ Planlayıcı</h2>
+      <p id="auth-subtitle" class="muted">Bağlantı kontrol ediliyor...</p>
+
+      <form id="auth-form" class="auth-form" hidden>
+        <label class="field">
+          <span id="auth-pw-label">Şifre</span>
+          <input type="password" id="auth-password" autocomplete="current-password" minlength="6" required placeholder="Şifrenizi girin" />
+        </label>
+        <label class="field" id="auth-confirm-wrap" hidden>
+          <span>Şifre Tekrar</span>
+          <input type="password" id="auth-password-confirm" autocomplete="new-password" minlength="6" placeholder="Şifreyi tekrar girin" />
+        </label>
+        <div id="auth-error" class="auth-error" hidden></div>
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary auth-submit">Giriş Yap</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-shell" id="app-shell" hidden>
+    <!-- Üst Başlık -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-badge">2027</div>
+        <div>
+          <h1 id="app-title">TYT / MSÜ Çalışma &amp; Spor Programı</h1>
+          <p class="subtitle">Günlük 1 Kamp Videosu • Sabit Blok Düzeni • 2027 ÖSYM Takvimi</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="sync-badge" class="sync-badge" title="Veritabanı senkronizasyon durumu">DB Hazır</span>
+        <button id="btn-export" class="btn btn-ghost" title="İlerlemeyi JSON olarak yedekle">Yedekle</button>
+        <label class="btn btn-ghost file-btn" title="JSON yedeğinden geri yükle">
+          Yükle
+          <input id="input-import" type="file" accept="application/json" hidden />
+        </label>
+        <button id="btn-print" class="btn btn-ghost" title="Haftalık programı yazdır">Yazdır</button>
+        <button id="btn-theme" class="btn btn-ghost" title="Temayı değiştir">Koyu Tema</button>
+        <button id="btn-logout" class="btn btn-danger-outline" title="Oturumu kilitle ve çıkış yap">Kilitle</button>
+      </div>
+    </header>
+
+    <!-- Büyük Ortalanmış Geri Sayım + Günün Motivasyon Sözü -->
+    <section class="hero-panel" aria-label="Sınav Geri Sayımı ve Günlük Motivasyon">
+      <div class="hero-countdown-card" id="hero-countdown"></div>
+      <div class="daily-quote-card" id="daily-quote-box"></div>
+    </section>
+
+    <!-- İstatistik Özet Kartları -->
+    <section class="stats-grid" id="stats-grid" aria-label="Genel İstatistikler"></section>
+
+    <!-- Ana Sekmeler -->
+    <nav class="tabs" role="tablist" aria-label="Görünümler">
+      <button class="tab active" data-tab="weekly" role="tab" aria-selected="true">Haftalık Program</button>
+      <button class="tab" data-tab="curriculum" role="tab" aria-selected="false">Kamp Planı &amp; Kural</button>
+      <button class="tab" data-tab="exams" role="tab" aria-selected="false">Genel &amp; Branş Denemeleri</button>
+      <button class="tab" data-tab="sports" role="tab" aria-selected="false">Spor &amp; Fiziki Hazırlık</button>
+    </nav>
+
+    <!-- SEKME 1: HAFTALIK PROGRAM -->
+    <main id="tab-weekly" class="tab-panel active">
+      <!-- Hafta Seçici -->
+      <section class="week-selector-card">
+        <div class="week-selector-header">
+          <div>
+            <h2 id="week-selector-title">Hafta Seçimi</h2>
+            <p class="muted">Tek haftalar: Konu ve Pratik • Çift haftalar: Genel TYT/MSÜ Denemesi</p>
+          </div>
+          <div class="week-nav-buttons">
+            <button id="btn-prev-week" class="btn btn-secondary">← Önceki Hafta</button>
+            <button id="btn-next-week" class="btn btn-secondary">Sonraki Hafta →</button>
+          </div>
+        </div>
+        <div class="week-pills" id="week-pills"></div>
+      </section>
+
+      <!-- Seçili Haftanın Konu Özeti -->
+      <section class="week-banner" id="week-banner"></section>
+
+      <!-- 7 Günlük Program Kartları -->
+      <section class="days-grid" id="days-grid"></section>
+    </main>
+
+    <!-- SEKME 2: 16 HAFTALIK MÜFREDAT & KURAL -->
+    <main id="tab-curriculum" class="tab-panel">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Matematikte Kesin Uygulanacak Sabit Haftalık Kural</h2>
+            <p class="muted">Bu düzen 16 haftanın tamamında korunur; her hafta yalnızca konu başlığı değişir.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="math-rule-table">
+            <thead>
+              <tr>
+                <th>Gün</th>
+                <th>Matematik Çalışma Aşaması</th>
+                <th>Yeni Konu Anlatımı</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Kamp Başlangıç Günü &amp; YouTube Oynatma Listeleri</h2>
+            <p class="muted">Her ders tek tek gün olarak ilerler (1. Gün, 2. Gün, 3. Gün...). Farklı bir günden başlamak isterseniz aşağıdan güncelleyebilirsiniz.</p>
+          </div>
+          <button id="btn-apply-camp-days" class="btn btn-primary btn-sm">Günleri Uygula</button>
+        </div>
+        <div class="camp-config-grid" id="camp-config-grid"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>16 Haftalık Kamp Planı (Düzenlenebilir)</h2>
+            <p class="muted">Herhangi bir haftanın kamp gününü değiştirdiğinizde ilgili haftanın tüm günleri otomatik güncellenir.</p>
+          </div>
+          <button id="btn-reset-curriculum" class="btn btn-danger-outline">Varsayılan Kamp Planına Sıfırla</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table curriculum-table" id="curriculum-table">
+            <thead>
+              <tr>
+                <th>Hafta</th>
+                <th>Pazar</th>
+                <th>Matematik (Pzt / Sal / Çar / Cmt)</th>
+                <th>Fizik (Pzt / Cum)</th>
+                <th>Kimya (Sal)</th>
+                <th>Biyoloji (Per / Cmt)</th>
+                <th>İlerleme</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- SEKME 3: GENEL & BRANŞ DENEMELERİ -->
+    <main id="tab-exams" class="tab-panel">
+      <!-- Branş Denemeleri Net Takibi -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Branş Denemeleri Takibi</h2>
+            <p class="muted">Türkçe (40), Matematik (40), Fen (20) ve Sosyal (20) branş denemelerini net olarak kaydet</p>
+          </div>
+        </div>
+        <form id="branch-exam-form" class="branch-form">
+          <select id="branch-subject" class="select-input" required>
+            <option value="Matematik (40)">TYT Matematik (40)</option>
+            <option value="Türkçe (40)">TYT Türkçe (40)</option>
+            <option value="Fen Bilimleri (20)">TYT Fen (20)</option>
+            <option value="Sosyal Bilimler (20)">TYT Sosyal (20)</option>
+            <option value="Fizik">TYT Fizik</option>
+            <option value="Kimya">TYT Kimya</option>
+            <option value="Biyoloji">TYT Biyoloji</option>
+          </select>
+          <input type="number" id="branch-correct" class="exam-num-input" min="0" max="40" placeholder="Doğru" required />
+          <input type="number" id="branch-wrong" class="exam-num-input" min="0" max="40" placeholder="Yanlış" required />
+          <input type="text" id="branch-note" class="leg-track-input" placeholder="Yayın / Eksik konu notu (opsiyonel)" />
+          <button type="submit" class="btn btn-primary">+ Branş Denemesi Ekle</button>
+        </form>
+        <div id="branch-exams-list" class="branch-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Çift Haftalar — Genel TYT / MSÜ Deneme Gelişimi</h2>
+            <p class="muted">Net hesabı standart ÖSYM formülü ile otomatik yapılır: Doğru − (Yanlış / 4)</p>
+          </div>
+        </div>
+        <div id="exam-chart-container" class="chart-container"></div>
+      </section>
+
+      <section class="exams-grid" id="exams-grid"></section>
+    </main>
+
+    <!-- SEKME 4: SPOR & FİZİKİ HAZIRLIK -->
+    <main id="tab-sports" class="tab-panel">
+      <!-- Hafta ve Gün Seçici -->
+      <section class="card sports-toolbar">
+        <div>
+          <h2>Spor &amp; Kondisyon Takibi</h2>
+          <p class="muted">Şınav, mekik, set arası dinlenme kronometresi ve koşu öncesi bacak güçlendirme programı</p>
+        </div>
+        <div class="sports-day-selector">
+          <label class="inline-select-label">
+            <span>Hafta:</span>
+            <select id="sports-week-select" class="select-input"></select>
+          </label>
+          <div class="day-pills" id="sports-day-pills"></div>
+        </div>
+      </section>
+
+      <!-- Set Arası Dinlenme Kronometresi -->
+      <section class="card timer-card">
+        <div class="timer-left">
+          <div class="timer-label">Set Arası Dinlenme Sayacı</div>
+          <div class="timer-display" id="rest-timer-display">01:00</div>
+          <div class="timer-progress-track">
+            <div class="timer-progress-bar" id="rest-timer-bar" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="timer-controls">
+          <button class="btn btn-primary" id="btn-timer-60">60 sn Başlat</button>
+          <button class="btn btn-primary" id="btn-timer-90">90 sn Başlat</button>
+          <button class="btn btn-secondary" id="btn-timer-toggle" disabled>Duraklat</button>
+          <button class="btn btn-ghost" id="btn-timer-reset">Sıfırla</button>
+        </div>
+      </section>
+
+      <!-- A) Şınav & Mekik -->
+      <section class="sports-grid" id="sports-reps-grid"></section>
+
+      <!-- B) Koşu Öncesi Bacak Güçlendirme Programı -->
+      <section class="card" id="sports-legs-card"></section>
+    </main>
+  </div>
+
+  <!-- Hafta Konu Düzenleme Modalı -->
+  <div class="modal-backdrop" id="topic-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h3 id="modal-title">Hafta Konularını Düzenle</h3>
+        <button class="icon-btn" id="btn-close-modal" aria-label="Kapat">✕</button>
+      </div>
+      <form id="topic-form" class="modal-body">
+        <input type="hidden" id="edit-week-num" />
+        <div class="modal-grid-2">
+          <label class="field">
+            <span>Pazartesi Matematik</span>
+            <input type="text" id="edit-math-mon" required />
+          </label>
+          <label class="field">
+            <span>Salı Matematik</span>
+            <input type="text" id="edit-math-tue" required />
+          </label>
+          <label class="field">
+            <span>Çarşamba Matematik</span>
+            <input type="text" id="edit-math-wed" required />
+          </label>
+          <label class="field">
+            <span>Cumartesi Matematik</span>
+            <input type="text" id="edit-math-sat" required />
+          </label>
+          <label class="field">
+            <span>Pazartesi Fizik</span>
+            <input type="text" id="edit-phys-mon" required />
+          </label>
+          <label class="field">
+            <span>Cuma Fizik</span>
+            <input type="text" id="edit-phys-fri" required />
+          </label>
+          <label class="field">
+            <span>Salı Kimya</span>
+            <input type="text" id="edit-chem-tue" required />
+          </label>
+          <label class="field">
+            <span>Perşembe Biyoloji</span>
+            <input type="text" id="edit-bio-thu" required />
+          </label>
+          <label class="field">
+            <span>Cumartesi Biyoloji</span>
+            <input type="text" id="edit-bio-sat" required />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-modal">İptal</button>
+          <button type="submit" class="btn btn-primary">Kaydet ve Programa Uygula</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bildirim Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
