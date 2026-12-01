@@ -1077,28 +1077,67 @@
     return `w${weekNum}_${dayId}`;
   }
 
+  function normalizeSetItem(item) {
+    if (item && typeof item === "object") {
+      return {
+        reps: item.reps === undefined || item.reps === null ? "" : String(item.reps),
+        kg: item.kg === undefined || item.kg === null ? "" : String(item.kg)
+      };
+    }
+    return { reps: item === undefined || item === null ? "" : String(item), kg: "" };
+  }
+
   function getSportsRecord(weekNum, dayId) {
     if (!state.sports) state.sports = {};
     const key = getSportsKey(weekNum, dayId);
     if (!state.sports[key]) {
       state.sports[key] = {
-        pushups: ["", "", ""],
-        situps: ["", "", ""],
+        pushups: [{ reps: "", kg: "" }, { reps: "", kg: "" }, { reps: "", kg: "" }],
+        situps: [{ reps: "", kg: "" }, { reps: "", kg: "" }, { reps: "", kg: "" }],
+        weighted: [],
         legs: {}
       };
     }
     const rec = state.sports[key];
-    if (!Array.isArray(rec.pushups) || rec.pushups.length === 0) rec.pushups = ["", "", ""];
-    if (!Array.isArray(rec.situps) || rec.situps.length === 0) rec.situps = ["", "", ""];
+    if (!Array.isArray(rec.pushups) || rec.pushups.length === 0) {
+      rec.pushups = [{ reps: "", kg: "" }, { reps: "", kg: "" }, { reps: "", kg: "" }];
+    } else {
+      rec.pushups = rec.pushups.map(normalizeSetItem);
+    }
+    if (!Array.isArray(rec.situps) || rec.situps.length === 0) {
+      rec.situps = [{ reps: "", kg: "" }, { reps: "", kg: "" }, { reps: "", kg: "" }];
+    } else {
+      rec.situps = rec.situps.map(normalizeSetItem);
+    }
+    if (!Array.isArray(rec.weighted)) rec.weighted = [];
+    rec.weighted = rec.weighted.map((ex) => ({
+      id: ex.id || `wex_${Math.random().toString(36).slice(2, 8)}`,
+      name: ex.name || "Ağırlık Hareketi",
+      sets: Array.isArray(ex.sets) && ex.sets.length ? ex.sets.map(normalizeSetItem) : [{ reps: "", kg: "" }, { reps: "", kg: "" }, { reps: "", kg: "" }]
+    }));
     if (!rec.legs) rec.legs = {};
     return rec;
   }
 
   function sumReps(arr) {
-    return arr.reduce((acc, val) => {
-      const n = Number(val);
+    return arr.reduce((acc, item) => {
+      const s = normalizeSetItem(item);
+      const n = Number(s.reps);
       return acc + (Number.isFinite(n) && n > 0 ? n : 0);
     }, 0);
+  }
+
+  function sumWeightedVolume(arr) {
+    const total = arr.reduce((acc, item) => {
+      const s = normalizeSetItem(item);
+      const r = Number(s.reps);
+      const k = Number(s.kg);
+      if (Number.isFinite(r) && r > 0 && Number.isFinite(k) && k > 0) {
+        return acc + r * k;
+      }
+      return acc;
+    }, 0);
+    return Math.round(total * 10) / 10;
   }
 
   function renderSportsTab() {
@@ -1132,7 +1171,7 @@
       });
     });
 
-    // A) Şınav & Mekik Kartları
+    // A) Şınav & Mekik Kartları (Kilolu Set Destekli)
     const repConfigs = [
       { key: "pushups", title: "Şınav", totalLabel: "Günün Toplam Şınavı" },
       { key: "situps", title: "Mekik", totalLabel: "Günün Toplam Mekiği" }
@@ -1143,10 +1182,11 @@
       .map((cfg) => {
         const sets = rec[cfg.key];
         const total = sumReps(sets);
+        const volume = sumWeightedVolume(sets);
         const setsHtml = sets
           .map(
-            (val, idx) => `
-              <div class="set-box">
+            (setObj, idx) => `
+              <div class="set-box ${Number(setObj.kg) > 0 ? "set-weighted" : ""}">
                 <div class="set-box-top">
                   <span>Set ${idx + 1}</span>
                   ${
@@ -1155,16 +1195,37 @@
                       : ""
                   }
                 </div>
-                <input
-                  type="number"
-                  min="0"
-                  max="999"
-                  class="set-input"
-                  data-rep-key="${cfg.key}"
-                  data-set-idx="${idx}"
-                  value="${escapeHtml(val)}"
-                  placeholder="0"
-                />
+                <div class="set-dual-inputs">
+                  <div class="set-field-mini">
+                    <span class="mini-lbl">Tekrar</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="999"
+                      class="set-input"
+                      data-rep-key="${cfg.key}"
+                      data-set-idx="${idx}"
+                      data-set-part="reps"
+                      value="${escapeHtml(setObj.reps)}"
+                      placeholder="0"
+                    />
+                  </div>
+                  <div class="set-field-mini">
+                    <span class="mini-lbl">+kg</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="500"
+                      step="0.5"
+                      class="set-input set-kg-input"
+                      data-rep-key="${cfg.key}"
+                      data-set-idx="${idx}"
+                      data-set-part="kg"
+                      value="${escapeHtml(setObj.kg)}"
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
               </div>
             `
           )
@@ -1175,11 +1236,12 @@
             <div class="rep-card-header">
               <div>
                 <h3>${cfg.title}</h3>
-                <span class="muted">Her set için tekrar sayısını girin</span>
+                <span class="muted">Tekrar + opsiyonel ağırlık (+kg) girin</span>
               </div>
               <div class="rep-total-badge">
                 <span class="rep-total-label">${cfg.totalLabel}</span>
                 <span class="rep-total-value" id="total-${cfg.key}">${total}</span>
+                <span class="rep-volume-sub" id="vol-${cfg.key}">${volume > 0 ? `Kilolu hacim: ${volume} kg` : "Vücut ağırlığı"}</span>
               </div>
             </div>
             <div class="sets-list">${setsHtml}</div>
@@ -1192,15 +1254,26 @@
       })
       .join("");
 
-    // Tekrar input olayları (odak kaybetmeden anlık toplam güncelleme)
+    // Tekrar & kg input olayları (odak kaybetmeden anlık toplam ve hacim güncelleme)
     repsGrid.querySelectorAll(".set-input").forEach((input) => {
       input.addEventListener("input", () => {
         const key = input.dataset.repKey;
         const idx = Number(input.dataset.setIdx);
-        rec[key][idx] = input.value === "" ? "" : String(Math.max(0, Number(input.value)));
+        const part = input.dataset.setPart;
+        const val = input.value === "" ? "" : String(Math.max(0, Number(input.value)));
+        rec[key][idx][part] = val;
+        if (part === "kg") {
+          const box = input.closest(".set-box");
+          if (box) box.classList.toggle("set-weighted", Number(val) > 0);
+        }
         saveState();
         const totalEl = document.getElementById(`total-${key}`);
         if (totalEl) totalEl.textContent = String(sumReps(rec[key]));
+        const volEl = document.getElementById(`vol-${key}`);
+        if (volEl) {
+          const v = sumWeightedVolume(rec[key]);
+          volEl.textContent = v > 0 ? `Kilolu hacim: ${v} kg` : "Vücut ağırlığı";
+        }
       });
     });
 
@@ -1208,7 +1281,8 @@
     repsGrid.querySelectorAll(".btn-add-set").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.repKey;
-        rec[key].push("");
+        const last = rec[key][rec[key].length - 1];
+        rec[key].push({ reps: "", kg: last ? last.kg : "" });
         saveState();
         renderSportsTab();
       });
@@ -1227,14 +1301,153 @@
       });
     });
 
-    // B) Koşu Öncesi Bacak Güçlendirme Programı
+    // B) Ekstra Kilolu Hareketler (Ağırlık Setleri)
+    const weightedCard = document.getElementById("sports-weighted-card");
+    weightedCard.innerHTML = `
+      <div class="card-header">
+        <div>
+          <h2>Kilolu Setler (Ağırlık Antrenmanı)</h2>
+          <p class="muted">Barfiks (+kg), Dips (+kg), Dumbbell Curl, Omuz Press vb. ağırlıklı hareketlerini ekle</p>
+        </div>
+      </div>
+      <form id="weighted-add-form" class="weighted-add-form">
+        <input type="text" id="weighted-ex-name" class="leg-track-input" placeholder="Hareket adı (Örn: Kilolu Barfiks, Dips, Dumbbell Squat)" required />
+        <input type="number" id="weighted-ex-kg" class="exam-num-input" min="0" max="500" step="0.5" placeholder="Başlangıç kg" />
+        <button type="submit" class="btn btn-primary btn-sm">+ Hareket Ekle</button>
+      </form>
+      <div class="weighted-ex-list">
+        ${
+          rec.weighted.length === 0
+            ? `<p class="muted">Bu gün için ekstra kilolu hareket eklenmedi.</p>`
+            : rec.weighted
+                .map((ex) => {
+                  const exReps = sumReps(ex.sets);
+                  const exVol = sumWeightedVolume(ex.sets);
+                  return `
+                    <div class="weighted-ex-card">
+                      <div class="weighted-ex-head">
+                        <div>
+                          <strong>${escapeHtml(ex.name)}</strong>
+                          <span class="muted" id="wex-stat-${ex.id}"> • ${exReps} tekrar • ${exVol} kg hacim</span>
+                        </div>
+                        <div style="display:flex; gap:6px;">
+                          <button type="button" class="btn btn-secondary btn-sm btn-wex-add-set" data-wex-id="${ex.id}">+ Set</button>
+                          <button type="button" class="btn btn-ghost btn-sm btn-wex-del" data-wex-id="${ex.id}">Sil</button>
+                        </div>
+                      </div>
+                      <div class="sets-list">
+                        ${ex.sets
+                          .map(
+                            (s, idx) => `
+                              <div class="set-box ${Number(s.kg) > 0 ? "set-weighted" : ""}">
+                                <div class="set-box-top">
+                                  <span>Set ${idx + 1}</span>
+                                  ${
+                                    ex.sets.length > 1
+                                      ? `<button type="button" class="set-remove-btn btn-wex-rm-set" data-wex-id="${ex.id}" data-set-idx="${idx}">✕</button>`
+                                      : ""
+                                  }
+                                </div>
+                                <div class="set-dual-inputs">
+                                  <div class="set-field-mini">
+                                    <span class="mini-lbl">Tekrar</span>
+                                    <input type="number" min="0" max="999" class="set-input wex-input" data-wex-id="${ex.id}" data-set-idx="${idx}" data-set-part="reps" value="${escapeHtml(s.reps)}" placeholder="0" />
+                                  </div>
+                                  <div class="set-field-mini">
+                                    <span class="mini-lbl">kg</span>
+                                    <input type="number" min="0" max="500" step="0.5" class="set-input set-kg-input wex-input" data-wex-id="${ex.id}" data-set-idx="${idx}" data-set-part="kg" value="${escapeHtml(s.kg)}" placeholder="0" />
+                                  </div>
+                                </div>
+                              </div>
+                            `
+                          )
+                          .join("")}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join("")
+        }
+      </div>
+    `;
+
+    weightedCard.querySelector("#weighted-add-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nameInput = weightedCard.querySelector("#weighted-ex-name");
+      const kgInput = weightedCard.querySelector("#weighted-ex-kg");
+      const name = nameInput.value.trim();
+      if (!name) return;
+      const defaultKg = kgInput.value === "" ? "" : String(Math.max(0, Number(kgInput.value)));
+      rec.weighted.push({
+        id: `wex_${Date.now()}`,
+        name,
+        sets: [
+          { reps: "", kg: defaultKg },
+          { reps: "", kg: defaultKg },
+          { reps: "", kg: defaultKg }
+        ]
+      });
+      saveState();
+      renderSportsTab();
+      showToast(`${name} eklendi.`);
+    });
+
+    weightedCard.querySelectorAll(".wex-input").forEach((input) => {
+      input.addEventListener("input", () => {
+        const ex = rec.weighted.find((x) => x.id === input.dataset.wexId);
+        if (!ex) return;
+        const idx = Number(input.dataset.setIdx);
+        const part = input.dataset.setPart;
+        const val = input.value === "" ? "" : String(Math.max(0, Number(input.value)));
+        ex.sets[idx][part] = val;
+        if (part === "kg") {
+          const box = input.closest(".set-box");
+          if (box) box.classList.toggle("set-weighted", Number(val) > 0);
+        }
+        saveState();
+        const statEl = document.getElementById(`wex-stat-${ex.id}`);
+        if (statEl) statEl.textContent = ` • ${sumReps(ex.sets)} tekrar • ${sumWeightedVolume(ex.sets)} kg hacim`;
+      });
+    });
+
+    weightedCard.querySelectorAll(".btn-wex-add-set").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ex = rec.weighted.find((x) => x.id === btn.dataset.wexId);
+        if (!ex) return;
+        const last = ex.sets[ex.sets.length - 1];
+        ex.sets.push({ reps: "", kg: last ? last.kg : "" });
+        saveState();
+        renderSportsTab();
+      });
+    });
+
+    weightedCard.querySelectorAll(".btn-wex-rm-set").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ex = rec.weighted.find((x) => x.id === btn.dataset.wexId);
+        if (!ex || ex.sets.length <= 1) return;
+        ex.sets.splice(Number(btn.dataset.setIdx), 1);
+        saveState();
+        renderSportsTab();
+      });
+    });
+
+    weightedCard.querySelectorAll(".btn-wex-del").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        rec.weighted = rec.weighted.filter((x) => x.id !== btn.dataset.wexId);
+        saveState();
+        renderSportsTab();
+        showToast("Hareket silindi.");
+      });
+    });
+
+    // C) Koşu Öncesi Bacak Güçlendirme Programı (Kilolu destekli)
     const legsDoneCount = window.LEG_STRENGTH_EXERCISES.filter((ex) => rec.legs[ex.id]?.done).length;
     const legsCard = document.getElementById("sports-legs-card");
     legsCard.innerHTML = `
       <div class="card-header">
         <div>
           <h2>Koşu Öncesi Bacak Güçlendirme Programı</h2>
-          <p class="muted">Hazır 5 egzersiz listesi — tamamladıkça işaretleyin ve yaptığınız set/tekrarı kaydedin</p>
+          <p class="muted">Hazır 5 egzersiz listesi — set/tekrar ve varsa ağırlık (+kg) kaydedin</p>
         </div>
         <span class="badge ${legsDoneCount === window.LEG_STRENGTH_EXERCISES.length ? "badge-ok" : "badge-practice"}">
           ${legsDoneCount} / ${window.LEG_STRENGTH_EXERCISES.length} Tamamlandı
@@ -1242,7 +1455,7 @@
       </div>
       <div class="leg-list">
         ${window.LEG_STRENGTH_EXERCISES.map((ex, i) => {
-          const item = rec.legs[ex.id] || { done: false, log: "" };
+          const item = rec.legs[ex.id] || { done: false, log: "", kg: "" };
           return `
             <div class="leg-row ${item.done ? "done" : ""}">
               <label class="leg-check-label">
@@ -1250,13 +1463,27 @@
                 <span class="leg-name">${i + 1}. ${escapeHtml(ex.name)}</span>
               </label>
               <div class="leg-target">Hedef: ${escapeHtml(ex.target)}</div>
-              <input
-                type="text"
-                class="leg-track-input"
-                data-leg-id="${ex.id}"
-                value="${escapeHtml(item.log)}"
-                placeholder="${escapeHtml(ex.placeholder)}"
-              />
+              <div class="leg-inputs-group">
+                <input
+                  type="text"
+                  class="leg-track-input"
+                  data-leg-id="${ex.id}"
+                  data-leg-field="log"
+                  value="${escapeHtml(item.log || "")}"
+                  placeholder="${escapeHtml(ex.placeholder)}"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  max="300"
+                  step="0.5"
+                  class="leg-kg-input"
+                  data-leg-id="${ex.id}"
+                  data-leg-field="kg"
+                  value="${escapeHtml(item.kg || "")}"
+                  placeholder="+kg"
+                />
+              </div>
             </div>
           `;
         }).join("")}
@@ -1266,18 +1493,19 @@
     legsCard.querySelectorAll(".leg-checkbox").forEach((cb) => {
       cb.addEventListener("change", () => {
         const id = cb.dataset.legId;
-        if (!rec.legs[id]) rec.legs[id] = { done: false, log: "" };
+        if (!rec.legs[id]) rec.legs[id] = { done: false, log: "", kg: "" };
         rec.legs[id].done = cb.checked;
         saveState();
         renderSportsTab();
       });
     });
 
-    legsCard.querySelectorAll(".leg-track-input").forEach((input) => {
+    legsCard.querySelectorAll(".leg-track-input, .leg-kg-input").forEach((input) => {
       input.addEventListener("input", () => {
         const id = input.dataset.legId;
-        if (!rec.legs[id]) rec.legs[id] = { done: false, log: "" };
-        rec.legs[id].log = input.value;
+        const field = input.dataset.legField || "log";
+        if (!rec.legs[id]) rec.legs[id] = { done: false, log: "", kg: "" };
+        rec.legs[id][field] = input.value;
         saveState();
       });
     });

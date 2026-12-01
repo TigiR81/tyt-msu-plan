@@ -1845,6 +1845,104 @@ body {
   .hero-unit.hero-days .hero-num {
     font-size: 2.25rem;
   }
+  .weighted-add-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Kilolu Set (Weighted Sets) Stilleri */
+.sets-list {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.set-box.set-weighted {
+  border-color: var(--subj-sport);
+  background: var(--subj-sport-bg);
+}
+
+.set-dual-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.set-field-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mini-lbl {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.set-kg-input {
+  color: var(--subj-sport);
+}
+
+.rep-volume-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--subj-sport);
+  margin-top: 2px;
+}
+
+.weighted-add-form {
+  display: grid;
+  grid-template-columns: 1fr 120px auto;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.weighted-ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.weighted-ex-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.weighted-ex-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.leg-inputs-group {
+  display: grid;
+  grid-template-columns: 1fr 78px;
+  gap: 6px;
+}
+
+.leg-kg-input {
+  width: 100%;
+  padding: 7px 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--subj-sport);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.leg-kg-input:focus {
+  outline: none;
+  border-color: var(--subj-sport);
 }
 
 /* Print Styles */
