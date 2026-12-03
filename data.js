@@ -127,13 +127,13 @@ window.LEG_STRENGTH_EXERCISES = [
   { id: "wall_sit", name: "Wall Sit", target: "3 Set x 30-45 sn", placeholder: "Örn: 3x40 sn" }
 ];
 
-// Spor günleri: Çarşamba ve Pazar hariç 5 gün
+// Spor günleri: Çarşamba ve Pazar spor yok; Perşembe ve Cuma sadece hızlı Şınav + Mekik (Staj)
 window.SPORTS_DAYS = [
-  { id: "mon", name: "Pazartesi" },
-  { id: "tue", name: "Salı" },
-  { id: "thu", name: "Perşembe" },
-  { id: "fri", name: "Cuma" },
-  { id: "sat", name: "Cumartesi" }
+  { id: "mon", name: "Pazartesi", mode: "full" },
+  { id: "tue", name: "Salı", mode: "full" },
+  { id: "thu", name: "Perşembe (Hızlı)", mode: "quick" },
+  { id: "fri", name: "Cuma (Hızlı)", mode: "quick" },
+  { id: "sat", name: "Cumartesi", mode: "full" }
 ];
 
 /**

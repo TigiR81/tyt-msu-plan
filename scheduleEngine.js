@@ -62,6 +62,21 @@ window.ScheduleEngine = (function () {
   }
 
   function makeSportBlock(w, dayId) {
+    const isQuick = dayId === "thu" || dayId === "fri";
+    if (isQuick) {
+      return {
+        id: "sport",
+        label: "Hızlı Spor (Staj)",
+        subject: "5–10 dk Şınav & Mekik",
+        subjectKey: "sport",
+        topic: "Staj günü hafif rutin — bacak ve koşu yok",
+        sportsDayId: dayId,
+        tasks: [
+          { id: `w${w}_${dayId}_sp_t1`, text: "Şınav (3 set — hızlı rutin)" },
+          { id: `w${w}_${dayId}_sp_t2`, text: "Mekik (3 set — hızlı rutin)" }
+        ]
+      };
+    }
     return {
       id: "sport",
       label: "Spor Bloğu",
@@ -254,7 +269,7 @@ window.ScheduleEngine = (function () {
           name: "Perşembe",
           shortName: "Per",
           ...dayMeta(3),
-          subtitle: `${weekConfig.bioThu} • Staj • Spor`,
+          subtitle: `${weekConfig.bioThu} • Staj • Hızlı Spor`,
           isInternship: true,
           blocks: [
             {
@@ -295,7 +310,7 @@ window.ScheduleEngine = (function () {
           name: "Cuma",
           shortName: "Cum",
           ...dayMeta(4),
-          subtitle: `${weekConfig.physFri} • Staj • Spor`,
+          subtitle: `${weekConfig.physFri} • Staj • Hızlı Spor`,
           isInternship: true,
           blocks: [
             {

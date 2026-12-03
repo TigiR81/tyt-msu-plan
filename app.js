@@ -1459,75 +1459,90 @@
       });
     });
 
-    // C) Koşu Öncesi Bacak Güçlendirme Programı (Kilolu destekli)
-    const legsDoneCount = window.LEG_STRENGTH_EXERCISES.filter((ex) => rec.legs[ex.id]?.done).length;
+    // C) Koşu Öncesi Bacak Güçlendirme Programı (Perşembe & Cuma staj günlerinde kapalı)
+    const activeDayObj = window.SPORTS_DAYS.find((d) => d.id === dayId);
+    const isQuickDay = activeDayObj && activeDayObj.mode === "quick";
     const legsCard = document.getElementById("sports-legs-card");
-    legsCard.innerHTML = `
-      <div class="card-header">
-        <div>
-          <h2>Koşu Öncesi Bacak Güçlendirme Programı</h2>
-          <p class="muted">Hazır 5 egzersiz listesi — set/tekrar ve varsa ağırlık (+kg) kaydedin</p>
+
+    if (isQuickDay) {
+      legsCard.innerHTML = `
+        <div class="card-header" style="margin-bottom:0;">
+          <div>
+            <h2>Koşu Öncesi Bacak Güçlendirme — Staj Günü Kapalı</h2>
+            <p class="muted">Perşembe ve Cuma staj yoğunluğu nedeniyle bacak ve koşu dinlenmede. Bugün sadece 5–10 dk hızlı Şınav + Mekik yeterli.</p>
+          </div>
+          <span class="badge badge-staj">Staj • Hızlı Mod</span>
         </div>
-        <span class="badge ${legsDoneCount === window.LEG_STRENGTH_EXERCISES.length ? "badge-ok" : "badge-practice"}">
-          ${legsDoneCount} / ${window.LEG_STRENGTH_EXERCISES.length} Tamamlandı
-        </span>
-      </div>
-      <div class="leg-list">
-        ${window.LEG_STRENGTH_EXERCISES.map((ex, i) => {
-          const item = rec.legs[ex.id] || { done: false, log: "", kg: "" };
-          return `
-            <div class="leg-row ${item.done ? "done" : ""}">
-              <label class="leg-check-label">
-                <input type="checkbox" class="leg-checkbox" data-leg-id="${ex.id}" ${item.done ? "checked" : ""} />
-                <span class="leg-name">${i + 1}. ${escapeHtml(ex.name)}</span>
-              </label>
-              <div class="leg-target">Hedef: ${escapeHtml(ex.target)}</div>
-              <div class="leg-inputs-group">
-                <input
-                  type="text"
-                  class="leg-track-input"
-                  data-leg-id="${ex.id}"
-                  data-leg-field="log"
-                  value="${escapeHtml(item.log || "")}"
-                  placeholder="${escapeHtml(ex.placeholder)}"
-                />
-                <input
-                  type="number"
-                  min="0"
-                  max="300"
-                  step="0.5"
-                  class="leg-kg-input"
-                  data-leg-id="${ex.id}"
-                  data-leg-field="kg"
-                  value="${escapeHtml(item.kg || "")}"
-                  placeholder="+kg"
-                />
+      `;
+    } else {
+      const legsDoneCount = window.LEG_STRENGTH_EXERCISES.filter((ex) => rec.legs[ex.id]?.done).length;
+      legsCard.innerHTML = `
+        <div class="card-header">
+          <div>
+            <h2>Koşu Öncesi Bacak Güçlendirme Programı</h2>
+            <p class="muted">Hazır 5 egzersiz listesi — set/tekrar ve varsa ağırlık (+kg) kaydedin</p>
+          </div>
+          <span class="badge ${legsDoneCount === window.LEG_STRENGTH_EXERCISES.length ? "badge-ok" : "badge-practice"}">
+            ${legsDoneCount} / ${window.LEG_STRENGTH_EXERCISES.length} Tamamlandı
+          </span>
+        </div>
+        <div class="leg-list">
+          ${window.LEG_STRENGTH_EXERCISES.map((ex, i) => {
+            const item = rec.legs[ex.id] || { done: false, log: "", kg: "" };
+            return `
+              <div class="leg-row ${item.done ? "done" : ""}">
+                <label class="leg-check-label">
+                  <input type="checkbox" class="leg-checkbox" data-leg-id="${ex.id}" ${item.done ? "checked" : ""} />
+                  <span class="leg-name">${i + 1}. ${escapeHtml(ex.name)}</span>
+                </label>
+                <div class="leg-target">Hedef: ${escapeHtml(ex.target)}</div>
+                <div class="leg-inputs-group">
+                  <input
+                    type="text"
+                    class="leg-track-input"
+                    data-leg-id="${ex.id}"
+                    data-leg-field="log"
+                    value="${escapeHtml(item.log || "")}"
+                    placeholder="${escapeHtml(ex.placeholder)}"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="300"
+                    step="0.5"
+                    class="leg-kg-input"
+                    data-leg-id="${ex.id}"
+                    data-leg-field="kg"
+                    value="${escapeHtml(item.kg || "")}"
+                    placeholder="+kg"
+                  />
+                </div>
               </div>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `;
+            `;
+          }).join("")}
+        </div>
+      `;
 
-    legsCard.querySelectorAll(".leg-checkbox").forEach((cb) => {
-      cb.addEventListener("change", () => {
-        const id = cb.dataset.legId;
-        if (!rec.legs[id]) rec.legs[id] = { done: false, log: "", kg: "" };
-        rec.legs[id].done = cb.checked;
-        saveState();
-        renderSportsTab();
+      legsCard.querySelectorAll(".leg-checkbox").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const id = cb.dataset.legId;
+          if (!rec.legs[id]) rec.legs[id] = { done: false, log: "", kg: "" };
+          rec.legs[id].done = cb.checked;
+          saveState();
+          renderSportsTab();
+        });
       });
-    });
 
-    legsCard.querySelectorAll(".leg-track-input, .leg-kg-input").forEach((input) => {
-      input.addEventListener("input", () => {
-        const id = input.dataset.legId;
-        const field = input.dataset.legField || "log";
-        if (!rec.legs[id]) rec.legs[id] = { done: false, log: "", kg: "" };
-        rec.legs[id][field] = input.value;
-        saveState();
+      legsCard.querySelectorAll(".leg-track-input, .leg-kg-input").forEach((input) => {
+        input.addEventListener("input", () => {
+          const id = input.dataset.legId;
+          const field = input.dataset.legField || "log";
+          if (!rec.legs[id]) rec.legs[id] = { done: false, log: "", kg: "" };
+          rec.legs[id][field] = input.value;
+          saveState();
+        });
       });
-    });
+    }
 
     updateTimerUI();
   }
