@@ -11,10 +11,11 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=20261201" />
-  <script defer src="data.js?v=20261201"></script>
-  <script defer src="scheduleEngine.js?v=20261201"></script>
-  <script defer src="app.js?v=20261201"></script>
+  <link rel="stylesheet" href="styles.css?v=20261203" />
+  <script defer src="data.js?v=20261203"></script>
+  <script defer src="scheduleEngine.js?v=20261203"></script>
+  <script defer src="db.js?v=20261203"></script>
+  <script defer src="app.js?v=20261203"></script>
 </head>
 <body>
   <!-- Şifre / Giriş Kapısı (İlk Açılış) -->
@@ -50,7 +51,7 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <span id="sync-badge" class="sync-badge" title="Veritabanı senkronizasyon durumu">DB Hazır</span>
+        <button type="button" id="sync-badge" class="sync-badge sync-badge-btn" title="Veritabanı ve Bulut Senkronizasyon Ayarları">DB Hazır</button>
         <button id="btn-export" class="btn btn-ghost" title="İlerlemeyi JSON olarak yedekle">Yedekle</button>
         <label class="btn btn-ghost file-btn" title="JSON yedeğinden geri yükle">
           Yükle
@@ -302,6 +303,77 @@
           <button type="submit" class="btn btn-primary">Kaydet ve Programa Uygula</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Veritabanı & Bulut Senkronizasyon Modalı -->
+  <div class="modal-backdrop" id="db-modal" hidden>
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="db-modal-title">
+      <div class="modal-header">
+        <h3 id="db-modal-title">Veritabanı &amp; Bulut Senkronizasyonu</h3>
+        <button class="icon-btn" id="btn-close-db-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="db-section">
+          <div class="db-section-head">
+            <div>
+              <strong>1. Yerel IndexedDB Veritabanı</strong>
+              <p class="muted">Tüm güncel verilerin korunur; her değişiklik IndexedDB'ye kaydedilir ve otomatik geri yükleme noktaları tutulur.</p>
+            </div>
+            <button type="button" id="btn-create-snapshot" class="btn btn-secondary btn-sm">+ Şu Anı Yedekle</button>
+          </div>
+          <div id="db-snapshots-list" class="db-snapshots-list"></div>
+        </div>
+
+        <div class="db-section">
+          <strong>2. Bulut Veritabanı (PC ↔ Redmi 13C Ortak Senkronizasyon)</strong>
+          <p class="muted">İsteğe bağlı olarak GitHub Gizli Gist veya Supabase PostgreSQL bağlayıp telefon ile bilgisayar arasında canlı senkronize edebilirsin.</p>
+          <form id="cloud-db-form" class="cloud-db-form">
+            <label class="field">
+              <span>Bulut Veritabanı Sağlayıcısı</span>
+              <select id="cloud-provider" class="select-input">
+                <option value="none">Kapalı (Sadece Yerel IndexedDB)</option>
+                <option value="gist">GitHub Gizli Gist Veritabanı</option>
+                <option value="supabase">Supabase (PostgreSQL)</option>
+              </select>
+            </label>
+
+            <div id="cloud-gist-fields" class="cloud-fields" hidden>
+              <label class="field">
+                <span>GitHub Personal Access Token (sadece <code>gist</code> yetkili)</span>
+                <input type="password" id="cloud-gist-token" placeholder="ghp_... veya github_pat_..." />
+              </label>
+              <label class="field">
+                <span>Gist ID (İlk cihazda boş bırak, otomatik oluşur; 2. cihaza aynı ID'yi gir)</span>
+                <input type="text" id="cloud-gist-id" placeholder="Otomatik oluşturulacak" />
+              </label>
+            </div>
+
+            <div id="cloud-supabase-fields" class="cloud-fields" hidden>
+              <label class="field">
+                <span>Supabase Project URL</span>
+                <input type="url" id="cloud-sb-url" placeholder="https://xxxx.supabase.co" />
+              </label>
+              <label class="field">
+                <span>Supabase Anon Public Key</span>
+                <input type="password" id="cloud-sb-key" placeholder="eyJhbGci..." />
+              </label>
+              <div class="sql-hint">
+                <span class="muted">Supabase SQL Editor'de 1 kez çalıştır:</span>
+                <code>create table if not exists planner_state (id int primary key, state_json jsonb not null, updated_at timestamptz default now());</code>
+              </div>
+            </div>
+
+            <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+              <button type="button" id="btn-cloud-pull" class="btn btn-secondary btn-sm">Buluttan Veriyi Çek</button>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-db-modal">Kapat</button>
+                <button type="submit" class="btn btn-primary btn-sm">Kaydet ve Buluta Gönder</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 

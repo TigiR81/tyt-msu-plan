@@ -1,10 +1,11 @@
-const CACHE_NAME = "tyt-msu-planner-v3";
+const CACHE_NAME = "tyt-msu-planner-v4";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./data.js",
   "./scheduleEngine.js",
+  "./db.js",
   "./app.js",
   "./manifest.json",
   "./icon.svg"

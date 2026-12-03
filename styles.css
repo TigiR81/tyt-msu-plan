@@ -1945,6 +1945,87 @@ body {
   border-color: var(--subj-sport);
 }
 
+/* Veritabanı & Bulut Senkronizasyon Modalı */
+.sync-badge-btn {
+  border: none;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.sync-badge-btn:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.modal-wide {
+  max-width: 620px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.db-section {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.db-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.db-snapshots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.snapshot-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.cloud-db-form,
+.cloud-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sql-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.sql-hint code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.73rem;
+  word-break: break-all;
+  color: var(--primary);
+}
+
 /* Print Styles */
 @media print {
   .topbar-actions,

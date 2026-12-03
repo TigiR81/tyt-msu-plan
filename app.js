@@ -114,7 +114,19 @@
     const el = document.getElementById("sync-badge");
     if (!el) return;
     el.textContent = text;
-    el.className = `sync-badge${mode ? ` ${mode}` : ""}`;
+    el.className = `sync-badge sync-badge-btn${mode ? ` ${mode}` : ""}`;
+  }
+
+  async function pushStateToCloudDb() {
+    if (!window.PlannerDB || !window.PlannerDB.isCloudConfigured()) return;
+    setSyncBadge("Buluta Kaydediliyor...", "saving");
+    try {
+      await window.PlannerDB.pushCloud(state);
+      const cfg = window.PlannerDB.getCloudConfig();
+      setSyncBadge(cfg.provider === "supabase" ? "Supabase DB ✓" : "Bulut DB ✓", "");
+    } catch {
+      setSyncBadge("IndexedDB ✓ (Bulut Hata)", "error");
+    }
   }
 
   async function pushStateToDb() {
@@ -133,9 +145,9 @@
         return;
       }
       if (!res.ok) throw new Error("DB save error");
-      setSyncBadge("DB Kaydedildi", "");
+      setSyncBadge("SQLite DB ✓", "");
     } catch {
-      setSyncBadge("Çevrimdışı", "error");
+      setSyncBadge("IndexedDB ✓", "error");
     }
   }
 
@@ -145,10 +157,17 @@
     } catch {
       showToast("Tarayıcı depolama alanına kaydedilemedi.");
     }
+    if (window.PlannerDB) {
+      window.PlannerDB.saveLocalState(state, false).catch(() => {});
+    }
     if (dbSyncEnabled) {
       setSyncBadge("Kaydediliyor...", "saving");
       clearTimeout(dbSaveTimer);
       dbSaveTimer = setTimeout(pushStateToDb, 350);
+    } else if (window.PlannerDB && window.PlannerDB.isCloudConfigured()) {
+      setSyncBadge("Buluta Kaydediliyor...", "saving");
+      clearTimeout(dbSaveTimer);
+      dbSaveTimer = setTimeout(pushStateToCloudDb, 800);
     }
   }
 
@@ -1716,6 +1735,84 @@
       showToast("Kamp planı 1. Günden başlayacak şekilde sıfırlandı.");
     });
 
+    // Veritabanı & Bulut Senkronizasyon Modalı
+    document.getElementById("sync-badge").addEventListener("click", openDbModal);
+    document.getElementById("btn-close-db-modal").addEventListener("click", closeDbModal);
+    document.getElementById("btn-cancel-db-modal").addEventListener("click", closeDbModal);
+    document.getElementById("db-modal").addEventListener("click", (e) => {
+      if (e.target.id === "db-modal") closeDbModal();
+    });
+    document.getElementById("cloud-provider").addEventListener("change", (e) => {
+      updateCloudFieldsVisibility(e.target.value);
+    });
+    document.getElementById("btn-create-snapshot").addEventListener("click", async () => {
+      if (!window.PlannerDB) return;
+      await window.PlannerDB.createSnapshot(state, "Manuel Yedek");
+      await renderSnapshotsList();
+      showToast("Güncel veriler IndexedDB'ye yedeklendi.");
+    });
+    document.getElementById("cloud-db-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!window.PlannerDB) return;
+      const provider = document.getElementById("cloud-provider").value;
+      const cfg = {
+        provider,
+        gistToken: document.getElementById("cloud-gist-token").value.trim(),
+        gistId: document.getElementById("cloud-gist-id").value.trim(),
+        supabaseUrl: document.getElementById("cloud-sb-url").value.trim(),
+        supabaseKey: document.getElementById("cloud-sb-key").value.trim()
+      };
+      window.PlannerDB.saveCloudConfig(cfg);
+      if (provider === "none") {
+        setSyncBadge("IndexedDB ✓", "");
+        showToast("Sadece yerel IndexedDB modu aktif edildi.");
+        closeDbModal();
+        return;
+      }
+      try {
+        setSyncBadge("Buluta Gönderiliyor...", "saving");
+        const res = await window.PlannerDB.pushCloud(state);
+        if (res && res.gistId) {
+          document.getElementById("cloud-gist-id").value = res.gistId;
+        }
+        setSyncBadge(provider === "supabase" ? "Supabase DB ✓" : "Bulut DB ✓", "");
+        showToast("Mevcut veriler silinmeden bulut veritabanına kaydedildi!");
+      } catch (err) {
+        setSyncBadge("Bulut Hatası", "error");
+        showToast(err.message || "Bulut veritabanına bağlanılamadı.");
+      }
+    });
+    document.getElementById("btn-cloud-pull").addEventListener("click", async () => {
+      if (!window.PlannerDB) return;
+      const provider = document.getElementById("cloud-provider").value;
+      const cfg = {
+        provider,
+        gistToken: document.getElementById("cloud-gist-token").value.trim(),
+        gistId: document.getElementById("cloud-gist-id").value.trim(),
+        supabaseUrl: document.getElementById("cloud-sb-url").value.trim(),
+        supabaseKey: document.getElementById("cloud-sb-key").value.trim()
+      };
+      window.PlannerDB.saveCloudConfig(cfg);
+      try {
+        const cloudState = await window.PlannerDB.pullCloud();
+        if (!cloudState) {
+          showToast("Bulut veritabanında henüz kayıtlı veri bulunamadı.");
+          return;
+        }
+        // Çekmeden önce mevcut veriyi kaybetmemek için güvenlik yedeği al
+        await window.PlannerDB.createSnapshot(state, "Buluttan Çekme Öncesi Yedek");
+        state = ensureCurriculumMatchesTarget({ ...createDefaultState(), ...cloudState });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        await window.PlannerDB.saveLocalState(state, false);
+        renderAll();
+        await renderSnapshotsList();
+        setSyncBadge(provider === "supabase" ? "Supabase DB ✓" : "Bulut DB ✓", "");
+        showToast("Bulut veritabanındaki güncel veriler yüklendi.");
+      } catch (err) {
+        showToast(err.message || "Buluttan veri çekilemedi.");
+      }
+    });
+
     // Modal olayları
     document.getElementById("btn-close-modal").addEventListener("click", closeTopicModal);
     document.getElementById("btn-cancel-modal").addEventListener("click", closeTopicModal);
@@ -1946,9 +2043,107 @@
     localStorage.removeItem(LOCAL_LOCK_KEY);
   }
 
-  function unlockLocalApp() {
+  async function renderSnapshotsList() {
+    const listEl = document.getElementById("db-snapshots-list");
+    if (!listEl || !window.PlannerDB) return;
+    const snaps = await window.PlannerDB.listSnapshots();
+    if (!snaps.length) {
+      listEl.innerHTML = `<p class="muted">Henüz kayıtlı yedek noktası yok.</p>`;
+      return;
+    }
+    listEl.innerHTML = snaps
+      .map((s) => {
+        const dt = new Date(s.createdAt).toLocaleString("tr-TR");
+        return `
+          <div class="snapshot-row">
+            <div>
+              <strong>${escapeHtml(s.label || "Yedek")}</strong>
+              <span class="muted"> • ${escapeHtml(dt)}</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm btn-restore-snap" data-snap-id="${escapeHtml(s.id)}">Geri Yükle</button>
+          </div>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll(".btn-restore-snap").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Seçili yedek noktasına dönülsün mü? (Mevcut haliniz önce otomatik yedeklenecektir.)")) return;
+        const snap = await window.PlannerDB.getSnapshot(btn.dataset.snapId);
+        if (!snap || !snap.value) return;
+        await window.PlannerDB.createSnapshot(state, "Geri Yükleme Öncesi Otomatik Yedek");
+        state = ensureCurriculumMatchesTarget({ ...createDefaultState(), ...snap.value });
+        saveState();
+        renderAll();
+        await renderSnapshotsList();
+        showToast("Yedek noktası geri yüklendi.");
+      });
+    });
+  }
+
+  function updateCloudFieldsVisibility(provider) {
+    document.getElementById("cloud-gist-fields").hidden = provider !== "gist";
+    document.getElementById("cloud-supabase-fields").hidden = provider !== "supabase";
+    document.getElementById("btn-cloud-pull").disabled = provider === "none";
+  }
+
+  async function openDbModal() {
+    const cfg = window.PlannerDB ? window.PlannerDB.getCloudConfig() : { provider: "none" };
+    document.getElementById("cloud-provider").value = cfg.provider || "none";
+    document.getElementById("cloud-gist-token").value = cfg.gistToken || "";
+    document.getElementById("cloud-gist-id").value = cfg.gistId || "";
+    document.getElementById("cloud-sb-url").value = cfg.supabaseUrl || "";
+    document.getElementById("cloud-sb-key").value = cfg.supabaseKey || "";
+    updateCloudFieldsVisibility(cfg.provider || "none");
+    await renderSnapshotsList();
+    document.getElementById("db-modal").hidden = false;
+  }
+
+  function closeDbModal() {
+    document.getElementById("db-modal").hidden = true;
+  }
+
+  async function unlockLocalApp() {
     dbSyncEnabled = false;
-    setSyncBadge("Yerel Kayıt Aktif", "");
+    setSyncBadge("IndexedDB Yükleniyor...", "saving");
+
+    // Mevcut localStorage verisini ASLA silmeden IndexedDB ile senkronize et
+    if (window.PlannerDB) {
+      const idbState = await window.PlannerDB.loadLocalState();
+      if (idbState && typeof idbState === "object") {
+        state = ensureCurriculumMatchesTarget({ ...createDefaultState(), ...idbState });
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // ignore
+        }
+      } else {
+        // İlk geçiş: Mevcut güncel localStorage verilerini IndexedDB'ye koruyarak aktar
+        await window.PlannerDB.saveLocalState(state, true);
+      }
+
+      if (window.PlannerDB.isCloudConfigured()) {
+        try {
+          const cloudState = await window.PlannerDB.pullCloud();
+          if (cloudState && typeof cloudState === "object") {
+            state = ensureCurriculumMatchesTarget({ ...createDefaultState(), ...cloudState });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            await window.PlannerDB.saveLocalState(state, false);
+          } else {
+            await window.PlannerDB.pushCloud(state);
+          }
+          const cfg = window.PlannerDB.getCloudConfig();
+          setSyncBadge(cfg.provider === "supabase" ? "Supabase DB ✓" : "Bulut DB ✓", "");
+        } catch {
+          setSyncBadge("IndexedDB ✓", "");
+        }
+      } else {
+        setSyncBadge("IndexedDB ✓", "");
+      }
+    } else {
+      setSyncBadge("Yerel Kayıt Aktif", "");
+    }
+
     document.getElementById("auth-gate").hidden = true;
     document.getElementById("app-shell").hidden = false;
     switchTab(state.activeTab || "weekly");
@@ -1980,7 +2175,7 @@
         const hash = await localHashPassword(password, salt);
         localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify({ salt, hash, createdAt: Date.now() }));
         sessionStorage.setItem(LOCAL_SESSION_KEY, "1");
-        unlockLocalApp();
+        await unlockLocalApp();
         showToast("Tek hesap oluşturuldu ve giriş yapıldı.");
         return;
       }
@@ -2010,7 +2205,7 @@
 
       localClearFailedAttempts();
       sessionStorage.setItem(LOCAL_SESSION_KEY, "1");
-      unlockLocalApp();
+      await unlockLocalApp();
       showToast("Giriş yapıldı.");
       return;
     }
@@ -2065,7 +2260,7 @@
       if (!acc) {
         showAuthGate("setup", 0, "");
       } else if (sessionStorage.getItem(LOCAL_SESSION_KEY) === "1") {
-        unlockLocalApp();
+        await unlockLocalApp();
       } else {
         showAuthGate("login", localGetLockoutRemaining(), "");
       }
