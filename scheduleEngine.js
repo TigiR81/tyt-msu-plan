@@ -61,6 +61,10 @@ window.ScheduleEngine = (function () {
     return String(label || "").includes("Branş Denemesi");
   }
 
+  function isShiftedLabel(label) {
+    return String(label || "").startsWith("Kaydırıldı");
+  }
+
   function makeSportBlock(w, dayId) {
     const isQuick = dayId === "thu" || dayId === "fri";
     if (isQuick) {
@@ -89,6 +93,29 @@ window.ScheduleEngine = (function () {
         { id: `w${w}_${dayId}_sp_t2`, text: "Mekik (3+ set — tekrarları kaydet)" },
         { id: `w${w}_${dayId}_sp_t3`, text: "Koşu Öncesi Bacak Güçlendirme (5 egzersiz)" }
       ]
+    };
+  }
+
+  function makeSubjectBlock(id, labelTag, subjectTitle, subjectKey, campUrl, campName, prefixId, testCount, extraTasks) {
+    if (isShiftedLabel(subjectTitle)) {
+      return {
+        id,
+        label: labelTag,
+        subject: subjectTitle,
+        subjectKey: "rest",
+        isClosed: true,
+        topic: "Yapılmayan kamp günü ileri tarihe kaydırıldı",
+        tasks: []
+      };
+    }
+    return {
+      id,
+      label: labelTag,
+      subject: subjectTitle,
+      subjectKey,
+      topic: isBranchExamLabel(subjectTitle) ? `${campName} Branş Denemesi` : `${campName} Kampı`,
+      campUrl,
+      tasks: makeSubjectTasks(prefixId, subjectTitle, testCount, extraTasks)
     };
   }
 
@@ -155,29 +182,31 @@ window.ScheduleEngine = (function () {
                 { id: `w${w}_mon_b1_t2`, text: "Yanlışların kontrolü" }
               ]
             },
-            {
-              id: "b2",
-              label: "Blok 2",
-              subject: weekConfig.mathMon,
-              subjectKey: "math",
-              topic: isBranchExamLabel(weekConfig.mathMon) ? "Matematik Branş Denemesi" : "Matematik 55 Gün Kampı",
-              campUrl: window.CAMP_RESOURCES.math.url,
-              tasks: makeSubjectTasks(`w${w}_mon_b2`, weekConfig.mathMon, 2, [
+            makeSubjectBlock(
+              "b2",
+              "Blok 2",
+              weekConfig.mathMon,
+              "math",
+              window.CAMP_RESOURCES.math.url,
+              "Matematik 55 Gün",
+              `w${w}_mon_b2`,
+              2,
+              [
                 { id: `w${w}_mon_b2_t2`, text: "Önemli formül ve kuralların not edilmesi" },
                 { id: `w${w}_mon_b2_t4`, text: "Yanlış soruların tekrar çözümü" }
-              ])
-            },
-            {
-              id: "b3",
-              label: "Blok 3",
-              subject: weekConfig.physMon,
-              subjectKey: "physics",
-              topic: isBranchExamLabel(weekConfig.physMon) ? "Fizik Branş Denemesi" : "Fizik Kampı",
-              campUrl: window.CAMP_RESOURCES.physics.url,
-              tasks: makeSubjectTasks(`w${w}_mon_b3`, weekConfig.physMon, 2, [
-                { id: `w${w}_mon_b3_t2`, text: "Konu notlarının çıkarılması" }
-              ])
-            },
+              ]
+            ),
+            makeSubjectBlock(
+              "b3",
+              "Blok 3",
+              weekConfig.physMon,
+              "physics",
+              window.CAMP_RESOURCES.physics.url,
+              "Fizik",
+              `w${w}_mon_b3`,
+              2,
+              [{ id: `w${w}_mon_b3_t2`, text: "Konu notlarının çıkarılması" }]
+            ),
             makeSportBlock(w, "mon")
           ]
         },
@@ -199,28 +228,28 @@ window.ScheduleEngine = (function () {
                 { id: `w${w}_tue_b1_t1`, text: "20 paragraf sorusu", paragraphs: 20 }
               ]
             },
-            {
-              id: "b2",
-              label: "Blok 2",
-              subject: weekConfig.mathTue,
-              subjectKey: "math",
-              topic: isBranchExamLabel(weekConfig.mathTue) ? "Matematik Branş Denemesi" : "Matematik 55 Gün Kampı",
-              campUrl: window.CAMP_RESOURCES.math.url,
-              tasks: makeSubjectTasks(`w${w}_tue_b2`, weekConfig.mathTue, 2, [
-                { id: `w${w}_tue_b2_t2`, text: "Yanlış yapılan soruların tekrar çözülmesi" }
-              ])
-            },
-            {
-              id: "b3",
-              label: "Blok 3",
-              subject: weekConfig.chemTue,
-              subjectKey: "chemistry",
-              topic: isBranchExamLabel(weekConfig.chemTue) ? "Kimya Branş Denemesi" : "Kimya Kampı",
-              campUrl: window.CAMP_RESOURCES.chemistry.url,
-              tasks: makeSubjectTasks(`w${w}_tue_b3`, weekConfig.chemTue, 2, [
-                { id: `w${w}_tue_b3_t2`, text: "Kısa özet çıkarma" }
-              ])
-            },
+            makeSubjectBlock(
+              "b2",
+              "Blok 2",
+              weekConfig.mathTue,
+              "math",
+              window.CAMP_RESOURCES.math.url,
+              "Matematik 55 Gün",
+              `w${w}_tue_b2`,
+              2,
+              [{ id: `w${w}_tue_b2_t2`, text: "Yanlış yapılan soruların tekrar çözülmesi" }]
+            ),
+            makeSubjectBlock(
+              "b3",
+              "Blok 3",
+              weekConfig.chemTue,
+              "chemistry",
+              window.CAMP_RESOURCES.chemistry.url,
+              "Kimya",
+              `w${w}_tue_b3`,
+              2,
+              [{ id: `w${w}_tue_b3_t2`, text: "Kısa özet çıkarma" }]
+            ),
             makeSportBlock(w, "tue")
           ]
         },
@@ -242,17 +271,17 @@ window.ScheduleEngine = (function () {
                 { id: `w${w}_wed_b1_t1`, text: "20 paragraf sorusu", paragraphs: 20 }
               ]
             },
-            {
-              id: "b2",
-              label: "Blok 2",
-              subject: weekConfig.mathWed,
-              subjectKey: "math",
-              topic: isBranchExamLabel(weekConfig.mathWed) ? "Matematik Branş Denemesi" : "Matematik 55 Gün Kampı",
-              campUrl: window.CAMP_RESOURCES.math.url,
-              tasks: makeSubjectTasks(`w${w}_wed_b2`, weekConfig.mathWed, 2, [
-                { id: `w${w}_wed_b2_t2`, text: "Önceki yanlışların yeniden çözülmesi" }
-              ])
-            },
+            makeSubjectBlock(
+              "b2",
+              "Blok 2",
+              weekConfig.mathWed,
+              "math",
+              window.CAMP_RESOURCES.math.url,
+              "Matematik 55 Gün",
+              `w${w}_wed_b2`,
+              2,
+              [{ id: `w${w}_wed_b2_t2`, text: "Önceki yanlışların yeniden çözülmesi" }]
+            ),
             {
               id: "b3",
               label: "Blok 3",
@@ -282,17 +311,17 @@ window.ScheduleEngine = (function () {
                 { id: `w${w}_thu_b1_t1`, text: "20 paragraf sorusu", paragraphs: 20 }
               ]
             },
-            {
-              id: "b2",
-              label: "Blok 2",
-              subject: weekConfig.bioThu,
-              subjectKey: "biology",
-              topic: isBranchExamLabel(weekConfig.bioThu) ? "Biyoloji Branş Denemesi" : "Biyoloji Kampı",
-              campUrl: window.CAMP_RESOURCES.biology.url,
-              tasks: makeSubjectTasks(`w${w}_thu_b2`, weekConfig.bioThu, 2, [
-                { id: `w${w}_thu_b2_t2`, text: "Önemli kavramların not edilmesi" }
-              ])
-            },
+            makeSubjectBlock(
+              "b2",
+              "Blok 2",
+              weekConfig.bioThu,
+              "biology",
+              window.CAMP_RESOURCES.biology.url,
+              "Biyoloji",
+              `w${w}_thu_b2`,
+              2,
+              [{ id: `w${w}_thu_b2_t2`, text: "Önemli kavramların not edilmesi" }]
+            ),
             {
               id: "b3",
               label: "Blok 3",
@@ -323,17 +352,17 @@ window.ScheduleEngine = (function () {
                 { id: `w${w}_fri_b1_t1`, text: "20 paragraf sorusu", paragraphs: 20 }
               ]
             },
-            {
-              id: "b2",
-              label: "Blok 2",
-              subject: weekConfig.physFri,
-              subjectKey: "physics",
-              topic: isBranchExamLabel(weekConfig.physFri) ? "Fizik Branş Denemesi" : "Fizik Kampı",
-              campUrl: window.CAMP_RESOURCES.physics.url,
-              tasks: makeSubjectTasks(`w${w}_fri_b2`, weekConfig.physFri, 2, [
-                { id: `w${w}_fri_b2_t2`, text: "Yanlışların analizi ve formül tekrarı" }
-              ])
-            },
+            makeSubjectBlock(
+              "b2",
+              "Blok 2",
+              weekConfig.physFri,
+              "physics",
+              window.CAMP_RESOURCES.physics.url,
+              "Fizik",
+              `w${w}_fri_b2`,
+              2,
+              [{ id: `w${w}_fri_b2_t2`, text: "Yanlışların analizi ve formül tekrarı" }]
+            ),
             {
               id: "b3",
               label: "Blok 3",
@@ -364,35 +393,39 @@ window.ScheduleEngine = (function () {
                 { id: `w${w}_sat_b1_t1`, text: "25 paragraf sorusu", paragraphs: 25 }
               ]
             },
-            {
-              id: "b2",
-              label: "Blok 2",
-              subject: weekConfig.mathSat,
-              subjectKey: "math",
-              topic: isBranchExamLabel(weekConfig.mathSat) ? "Matematik Branş Denemesi" : "Matematik 55 Gün Kampı + Branş Denemesi",
-              campUrl: window.CAMP_RESOURCES.math.url,
-              tasks: isBranchExamLabel(weekConfig.mathSat)
-                ? [
-                    { id: `w${w}_sat_b2_t1`, text: "1 adet TYT Matematik Branş Denemesi (40 soru)", tests: 1 },
-                    { id: `w${w}_sat_b2_t2`, text: "3 test problem soru çözümü", tests: 3 },
-                    { id: `w${w}_sat_b2_t4`, text: "Haftanın matematik yanlışlarının tek tek analizi" }
-                  ]
-                : [
-                    { id: `w${w}_sat_b2_t1`, text: `${weekConfig.mathSat} kamp videosu izleme` },
-                    { id: `w${w}_sat_b2_t2`, text: "3 test çözümü", tests: 3 },
-                    { id: `w${w}_sat_b2_t3`, text: "1 adet TYT Matematik Branş Denemesi (40 soru)", tests: 1 },
-                    { id: `w${w}_sat_b2_t4`, text: "Haftanın matematik yanlışlarının tek tek analizi" }
-                  ]
-            },
-            {
-              id: "b3",
-              label: "Blok 3",
-              subject: weekConfig.bioSat,
-              subjectKey: "biology",
-              topic: isBranchExamLabel(weekConfig.bioSat) ? "Biyoloji Branş Denemesi" : "Biyoloji Kampı",
-              campUrl: window.CAMP_RESOURCES.biology.url,
-              tasks: makeSubjectTasks(`w${w}_sat_b3`, weekConfig.bioSat, 2, [])
-            },
+            isShiftedLabel(weekConfig.mathSat)
+              ? makeSubjectBlock("b2", "Blok 2", weekConfig.mathSat, "math", window.CAMP_RESOURCES.math.url, "Matematik", `w${w}_sat_b2`, 3, [])
+              : {
+                  id: "b2",
+                  label: "Blok 2",
+                  subject: weekConfig.mathSat,
+                  subjectKey: "math",
+                  topic: isBranchExamLabel(weekConfig.mathSat) ? "Matematik Branş Denemesi" : "Matematik 55 Gün Kampı + Branş Denemesi",
+                  campUrl: window.CAMP_RESOURCES.math.url,
+                  tasks: isBranchExamLabel(weekConfig.mathSat)
+                    ? [
+                        { id: `w${w}_sat_b2_t1`, text: "1 adet TYT Matematik Branş Denemesi (40 soru)", tests: 1 },
+                        { id: `w${w}_sat_b2_t2`, text: "3 test problem soru çözümü", tests: 3 },
+                        { id: `w${w}_sat_b2_t4`, text: "Haftanın matematik yanlışlarının tek tek analizi" }
+                      ]
+                    : [
+                        { id: `w${w}_sat_b2_t1`, text: `${weekConfig.mathSat} kamp videosu izleme` },
+                        { id: `w${w}_sat_b2_t2`, text: "3 test çözümü", tests: 3 },
+                        { id: `w${w}_sat_b2_t3`, text: "1 adet TYT Matematik Branş Denemesi (40 soru)", tests: 1 },
+                        { id: `w${w}_sat_b2_t4`, text: "Haftanın matematik yanlışlarının tek tek analizi" }
+                      ]
+                },
+            makeSubjectBlock(
+              "b3",
+              "Blok 3",
+              weekConfig.bioSat,
+              "biology",
+              window.CAMP_RESOURCES.biology.url,
+              "Biyoloji",
+              `w${w}_sat_b3`,
+              2,
+              []
+            ),
             makeSportBlock(w, "sat")
           ]
         },

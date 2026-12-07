@@ -487,6 +487,8 @@
           <p class="muted">Pazartesi–Pazar blok mantığı sabittir; yalnızca bu haftanın konu başlıkları uygulanır.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="btn-jump-today" title="Bugünün bulunduğu haftaya git">Bugüne Git</button>
+          <button class="btn btn-secondary btn-sm" id="btn-shift-missed" title="Bugünden önce yapmadığın kamp günlerini bugünden itibaren ileriye kaydır">Yapılmayanları Kaydır ↷</button>
           ${
             weekSchedule.isEvenWeek
               ? `<button class="btn btn-secondary btn-sm" id="btn-jump-exam">Deneme Analizini Aç</button>`
@@ -531,10 +533,136 @@
       openTopicModal(weekSchedule.week);
     });
 
+    document.getElementById("btn-jump-today").addEventListener("click", () => {
+      jumpToTodayWeek();
+    });
+
+    document.getElementById("btn-shift-missed").addEventListener("click", () => {
+      shiftUncompletedDays();
+    });
+
     const jumpBtn = document.getElementById("btn-jump-exam");
     if (jumpBtn) {
       jumpBtn.addEventListener("click", () => switchTab("exams"));
     }
+  }
+
+  function findTodayWeekNumber(allWeeks) {
+    const todayIso = getTodayKey();
+    for (const wk of allWeeks) {
+      if (wk.days.some((d) => d.isoDate === todayIso)) return wk.week;
+    }
+    return 1;
+  }
+
+  function jumpToTodayWeek() {
+    const targetConfig = getTargetConfig(state.examTarget);
+    const allWeeks = window.ScheduleEngine.generateAllWeeks(state.curriculum, targetConfig);
+    state.currentWeek = findTodayWeekNumber(allWeeks);
+    saveState();
+    renderAll();
+    showToast(`${state.currentWeek}. haftaya (bugün) geçildi.`);
+  }
+
+  async function shiftUncompletedDays() {
+    const targetConfig = getTargetConfig(state.examTarget);
+    const allWeeks = window.ScheduleEngine.generateAllWeeks(state.curriculum, targetConfig);
+    const todayIso = getTodayKey();
+
+    const tracks = [
+      {
+        name: "Matematik",
+        slots: [
+          { dayId: "mon", blockId: "b2", field: "mathMon" },
+          { dayId: "tue", blockId: "b2", field: "mathTue" },
+          { dayId: "wed", blockId: "b2", field: "mathWed" },
+          { dayId: "sat", blockId: "b2", field: "mathSat" }
+        ]
+      },
+      {
+        name: "Fizik",
+        slots: [
+          { dayId: "mon", blockId: "b3", field: "physMon" },
+          { dayId: "fri", blockId: "b2", field: "physFri" }
+        ]
+      },
+      {
+        name: "Kimya",
+        slots: [{ dayId: "tue", blockId: "b3", field: "chemTue" }]
+      },
+      {
+        name: "Biyoloji",
+        slots: [
+          { dayId: "thu", blockId: "b2", field: "bioThu" },
+          { dayId: "sat", blockId: "b3", field: "bioSat" }
+        ]
+      }
+    ];
+
+    const plan = [];
+    let totalMissed = 0;
+
+    for (const track of tracks) {
+      const missed = [];
+      const future = [];
+
+      for (const wk of allWeeks) {
+        const currItem = state.curriculum[wk.week - 1];
+        for (const s of track.slots) {
+          const day = wk.days.find((d) => d.id === s.dayId);
+          if (!day) continue;
+          const label = currItem[s.field] || "";
+          if (day.isoDate < todayIso) {
+            if (String(label).startsWith("Kaydırıldı")) continue;
+            const block = day.blocks.find((b) => b.id === s.blockId);
+            const blockDone = block && block.tasks.some((t) => state.completedTasks[t.id]);
+            if (!blockDone) {
+              missed.push({ weekIdx: wk.week - 1, field: s.field, label });
+            }
+          } else {
+            future.push({ weekIdx: wk.week - 1, field: s.field, label });
+          }
+        }
+      }
+
+      if (missed.length > 0 && future.length > 0) {
+        totalMissed += missed.length;
+        plan.push({ name: track.name, missed, future });
+      }
+    }
+
+    if (totalMissed === 0) {
+      showToast("Bugünden önce yapılmamış kamp günü bulunamadı!");
+      return;
+    }
+
+    const summary = plan.map((p) => `${p.name}: ${p.missed.length} gün`).join(", ");
+    if (
+      !confirm(
+        `Bugünden (${todayIso}) önce tamamlanmamış ${totalMissed} kamp günü bulundu (${summary}).\n\nBunlar bugünden itibaren sırayla ileriye kaydırılsın mı?\n(Mevcut verilerin önce otomatik yedeklenir.)`
+      )
+    ) {
+      return;
+    }
+
+    if (window.PlannerDB) {
+      await window.PlannerDB.createSnapshot(state, "Kaydırma Öncesi Otomatik Yedek");
+    }
+
+    for (const p of plan) {
+      const shiftedQueue = [...p.missed.map((m) => m.label), ...p.future.map((f) => f.label)];
+      for (const m of p.missed) {
+        state.curriculum[m.weekIdx][m.field] = "Kaydırıldı →";
+      }
+      for (let i = 0; i < p.future.length; i++) {
+        state.curriculum[p.future[i].weekIdx][p.future[i].field] = shiftedQueue[i];
+      }
+    }
+
+    state.currentWeek = findTodayWeekNumber(allWeeks);
+    saveState();
+    renderAll();
+    showToast(`${totalMissed} yapılmayan gün bugünden itibaren kaydırıldı!`);
   }
 
   function renderDaysGrid(weekSchedule) {

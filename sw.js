@@ -1,4 +1,4 @@
-const CACHE_NAME = "tyt-msu-planner-v5";
+const CACHE_NAME = "tyt-msu-planner-v6";
 const ASSETS = [
   "./",
   "./index.html",
